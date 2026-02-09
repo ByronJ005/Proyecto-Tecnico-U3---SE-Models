@@ -1,0 +1,64 @@
+@startuml Adapter Pattern - Weather API
+title Patrón Adapter - Conversión de Temperatura (Fahrenheit → Celsius)
+
+' Interfaz esperada por el sistema
+interface WeatherAPIInterface {
+    + get_temperature(city_name): dict
+}
+
+' API externa que retorna Fahrenheit
+class WeatherAPIFahrenheit {
+    + fetch_temperature(city: str): float
+    + fetch_weather_data(city: str): dict
+    --
+    Retorna temperatura en Fahrenheit
+}
+
+' Adapter que convierte Fahrenheit a Celsius
+class WeatherAPIAdapter {
+    - api_fahrenheit: WeatherAPIFahrenheit
+    --
+    + __init__()
+    + get_temperature(city_name: str): dict
+    + get_weather_info(city_name: str): dict
+    - _convert_to_celsius(fahrenheit: float): float
+    --
+    Convierte Fahrenheit a Celsius
+    usando la fórmula: C = (F - 32) × 5/9
+}
+
+' Clase Ciudad que consume el servicio
+class Ciudad {
+    + id: int
+    + nombre: str
+}
+
+' Relaciones
+WeatherAPIAdapter ..|> WeatherAPIInterface : implements
+WeatherAPIAdapter o--> WeatherAPIFahrenheit : adapta
+Ciudad ..> WeatherAPIAdapter : usa
+
+note right of WeatherAPIAdapter
+  **Patrón Adapter**
+  - Convierte la interfaz incompatible
+    de WeatherAPIFahrenheit (°F)
+  - A la interfaz esperada por el
+    sistema (°C)
+  - Permite usar APIs externas sin
+    modificar el código cliente
+end note
+
+note left of WeatherAPIFahrenheit
+  API Externa
+  (Sistema incompatible)
+  Retorna temperatura
+  en Fahrenheit
+end note
+
+note bottom of Ciudad
+  El endpoint /api/ciudades/{id}/clima/
+  usa WeatherAPIAdapter para obtener
+  el clima en Celsius
+end note
+
+@enduml

@@ -1,0 +1,88 @@
+@startuml Singleton Pattern - Database Config
+title Patrón Singleton - Gestión Centralizada de Configuración de Base de Datos
+
+class DatabaseConfigManager {
+    {static} - _instance: DatabaseConfigManager
+    {static} - _lock: Lock
+    - _initialized: bool
+    - _config: dict
+    --
+    + __new__(cls): DatabaseConfigManager
+    + __init__(): void
+    {static} + get_instance(): DatabaseConfigManager
+    + get_config(key: str = None): dict
+    + update_config(key: str, value: any): void
+    + get_connection_string(): str
+    + reset_config(): void
+    --
+    **Patrón Singleton**
+    Garantiza una única instancia
+    en toda la aplicación
+}
+
+note right of DatabaseConfigManager
+  **Patrón Singleton**
+  
+  Características:
+  • Una única instancia global
+  • Thread-safe (usa Lock)
+  • Lazy initialization
+  
+  Implementación:
+  1. __new__ verifica si _instance existe
+  2. Usa Lock para evitar race conditions
+  3. Double-checked locking pattern
+  
+  Configuración centralizada:
+  - database_name
+  - engine
+  - max_connections
+  - timeout
+  - pool_size
+end note
+
+note bottom of DatabaseConfigManager
+  **Uso del Singleton:**
+  
+  # Obtener instancia única
+  config_manager = DatabaseConfigManager.get_instance()
+  
+  # O directamente con el constructor
+  config1 = DatabaseConfigManager()
+  config2 = DatabaseConfigManager()
+  
+  # config1 is config2 → True
+  # Siempre retorna la misma instancia
+  
+  # Obtener configuración
+  db_name = config_manager.get_config('database_name')
+  all_config = config_manager.get_config()
+  
+  # Actualizar configuración
+  config_manager.update_config('timeout', 60)
+end note
+
+class "Django Settings" as Settings {
+    DATABASES: dict
+}
+
+class "Application" as App {
+    + uses_database_config()
+}
+
+DatabaseConfigManager ..> Settings : lee configuración inicial
+App ..> DatabaseConfigManager : usa singleton
+
+note left of Settings
+  Django Settings
+  Fuente de configuración
+  inicial de la base de datos
+end note
+
+note top of App
+  Cualquier parte de la aplicación
+  puede acceder a la configuración
+  usando la instancia única del Singleton
+end note
+
+@enduml

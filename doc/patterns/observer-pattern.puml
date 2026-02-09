@@ -1,0 +1,148 @@
+@startuml Observer Pattern - Wallet Notifications
+title Patrón Observer - Notificaciones de Transacciones en Billetera
+
+' Interfaz Observer abstracta
+abstract class Observer {
+    {abstract} + update(subject, event_type: str, data: dict): void
+    --
+    **Interfaz Observer**
+    Define el contrato para
+    recibir notificaciones
+}
+
+' Clase Subject base
+class Subject {
+    - _observers: List[Observer]
+    --
+    + attach(observer: Observer): void
+    + detach(observer: Observer): void
+    + notify(event_type: str, data: dict): void
+    --
+    **Subject Base**
+    Gestiona lista de observadores
+    y notifica cambios
+}
+
+' Observer concreto para notificaciones
+class NotificationObserver {
+    + update(subject, event_type: str, data: dict): void
+    --
+    **Observer Concreto**
+    Crea NotificacionUsuario
+    en la base de datos
+}
+
+' Subject concreto para billetera
+class BilleteraObservable {
+    + __init__(): void
+    + notificar_transaccion(tipo: str, monto, concepto: str, nuevo_saldo): void
+    --
+    **Subject Concreto (Mixin)**
+    Agrega NotificationObserver
+    automáticamente
+}
+
+' Billetera con patrón Account + Observer
+class BilleteraUsuario {
+    + id: int
+    + usuario: Usuario
+    + saldo: Decimal
+    + fecha_creacion: DateTime
+    + fecha_actualizacion: DateTime
+    --
+    + debitar(monto: Decimal, concepto: str): Decimal
+    + acreditar(monto: Decimal, concepto: str): Decimal
+    --
+    **Hereda de BilleteraObservable**
+    Implementa Account Pattern
+}
+
+' Modelo de notificación en BD
+class NotificacionUsuario {
+    + id: int
+    + usuario: Usuario
+    + tipo: str
+    + titulo: str
+    + mensaje: str
+    + leida: bool
+    + fecha_creacion: DateTime
+    --
+    + marcar_como_leida(): void
+    --
+    **Modelo de Notificación**
+    Almacena notificaciones
+}
+
+' Clase Usuario
+class Usuario {
+    + id: int
+    + nombre: str
+    + apellido: str
+    + cedula: str
+    + email: str
+    + telefono: str
+    + es_admin: bool
+}
+
+' Relaciones del Patrón Observer
+Observer <|-- NotificationObserver : implementa
+Subject <|-- BilleteraObservable : hereda
+BilleteraObservable <|-- BilleteraUsuario : hereda
+
+Subject o--> Observer : notifica a 0..*
+NotificationObserver ..> NotificacionUsuario : <<crea>>
+
+' Relaciones del dominio
+BilleteraUsuario "1" --> "1" Usuario : pertenece a
+NotificacionUsuario "0..*" --> "1" Usuario : notifica a
+
+note top of Observer
+  **Patrón Observer**
+  Interfaz abstracta que define
+  el método update() que todos
+  los observadores deben implementar
+end note
+
+note right of Subject
+  **Subject**
+  Mantiene lista de observadores
+  y los notifica cuando hay cambios
+  
+  notify() llama a update() de
+  cada observador registrado
+end note
+
+note bottom of BilleteraObservable
+  **BilleteraObservable (Subject Concreto)**
+  
+  En __init__():
+  - Llama a Subject.__init__()
+  - Agrega NotificationObserver automáticamente
+  
+  notificar_transaccion():
+  - Llama a notify() con datos de la transacción
+end note
+
+note left of NotificationObserver
+  **NotificationObserver**
+  
+  update() crea una instancia de
+  NotificacionUsuario en la BD con:
+  - tipo='TRANSACCION'
+  - titulo='{DEBITO/CREDITO} en billetera'
+  - mensaje='Concepto: Monto Bs. Nuevo saldo: X Bs'
+end note
+
+note right of BilleteraUsuario
+  **BilleteraUsuario**
+  
+  Combina Account + Observer:
+  
+  debitar()/acreditar():
+  1. Modifica saldo
+  2. Llama notificar_transaccion()
+  3. Observer crea NotificacionUsuario
+     automáticamente
+end note
+
+@enduml
