@@ -1,5 +1,11 @@
 Django==4.2.9
 djangorestframework==3.14.0
 django-cors-headers==4.3.1
+django-extensions
+Werkzeug
 requests==2.31.0
+argon2-cffi
+cryptography==41.0.7
+django-encrypted-model-fields==0.6.5
+pyopenssl==23.3.0
 

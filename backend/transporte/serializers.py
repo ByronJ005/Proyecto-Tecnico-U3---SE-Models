@@ -115,7 +115,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UsuarioSerializer(serializers.ModelSerializer):
-    """Serializer para el modelo Usuario"""
+    """Serializer para el modelo Usuario - Campos sensibles cifrados en BD"""
     user_info = UserSerializer(source='user', read_only=True)
     saldo_billetera = serializers.DecimalField(
         source='billetera.saldo',
@@ -123,6 +123,10 @@ class UsuarioSerializer(serializers.ModelSerializer):
         decimal_places=2,
         read_only=True
     )
+    # Campos descifrados (gracias a las propiedades @property en modelo)
+    cedula = serializers.CharField(max_length=20)
+    telefono = serializers.CharField(max_length=20)
+    email = serializers.EmailField()
     
     class Meta:
         model = Usuario
@@ -132,6 +136,10 @@ class UsuarioSerializer(serializers.ModelSerializer):
             'fecha_registro', 'saldo_billetera'
         ]
         read_only_fields = ['id', 'fecha_registro']
+    
+    def create(self, validated_data):
+        """Crear usuario - Los campos cifrados se manejan automáticamente"""
+        return super().create(validated_data)
 
 
 class BilleteraUsuarioSerializer(serializers.ModelSerializer):

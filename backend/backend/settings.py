@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,12 +21,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-your-secret-key-change-in-production'
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-DEVELOPMENT-ONLY-CHANGE-IN-PRODUCTION'
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'True').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 
 # Application definition
@@ -37,6 +41,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django_extensions',
     
     # Third party apps
     'rest_framework',
@@ -89,8 +94,15 @@ DATABASES = {
 }
 
 
-# Password validation
+# Password validation - Argon2id
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
+
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+    'django.contrib.auth.hashers.BCryptSHA256PasswordHasher',
+]
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -98,6 +110,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {
+            'min_length': 8,
+        }
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
@@ -130,6 +145,40 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# ==================== CIFRADO AESON (AES-256-GCM) ====================
+# Clave maestra para cifrado - DEBE ser una variable de entorno en producción
+ENCRYPTION_KEY = os.environ.get(
+    'ENCRYPTION_KEY',
+    'WARNING-DEVELOPMENT-KEY-MUST-USE-ENV-VAR-IN-PRODUCTION'
+)
+
+if ENCRYPTION_KEY == 'WARNING-DEVELOPMENT-KEY-MUST-USE-ENV-VAR-IN-PRODUCTION':
+    import warnings
+    warnings.warn(
+        'ENCRYPTION_KEY no está configurada. En producción, configura la variable de entorno ENCRYPTION_KEY',
+        RuntimeWarning
+    )
+
+# ==================== SEGURIDAD HTTPS / TLS 1.3 ====================
+if not DEBUG:
+    # En producción, forzar HTTPS
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_SECURITY_POLICY = {
+        'default-src': ("'self'",),
+    }
+    # HSTS (HTTP Strict Transport Security)
+    SECURE_HSTS_SECONDS = 31536000  # 1 año
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+else:
+    # En desarrollo, permitir HTTP para facilitar testing
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+
 # REST Framework Configuration
 REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
@@ -143,12 +192,24 @@ REST_FRAMEWORK = {
     ],
 }
 
-# CORS Configuration
-CORS_ALLOWED_ORIGINS = [
+# CORS Configuration - Incluir HTTPS para desarrollo con TLS
+DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",  # Puerto por defecto de Vite
     "http://127.0.0.1:5173",
+    "https://localhost:5173",
+    "https://127.0.0.1:5173",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "https://localhost:3000",
+    "https://127.0.0.1:3000",
+]
+
+CORS_ALLOWED_ORIGINS = [
+    origin.strip() 
+    for origin in os.environ.get(
+        'CORS_ALLOWED_ORIGINS',
+        ','.join(DEFAULT_CORS_ORIGINS)
+    ).split(',')
 ]
 
 CORS_ALLOW_METHODS = [
@@ -171,3 +232,6 @@ CORS_ALLOW_HEADERS = [
     'x-csrftoken',
     'x-requested-with',
 ]
+
+# Solo en desarrollo permitir todos los orígenes
+CORS_ALLOW_ALL_ORIGINS = DEBUG

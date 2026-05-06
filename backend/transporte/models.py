@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from decimal import Decimal
 from datetime import datetime
 from .patterns import BilleteraObservable
+from .security import AES256GCMCipher
 
 
 class Ciudad(models.Model):
@@ -88,15 +89,29 @@ class Cooperativa(models.Model):
 
 # ========== PATRÓN ACCOUNT: Gestión de Billetera del Usuario ==========
 class Usuario(models.Model):
-    """Modelo para usuarios del sistema - Patrón Account"""
+    """Modelo para usuarios del sistema - Patrón Account
+    
+    Campos cifrados con AES-256-GCM (salt aleatorio para cada cifrado):
+    - cedula
+    - telefono
+    - email
+    
+    Contraseña hasheada con Argon2id (almacenada en User.password)
+    """
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='usuario_perfil')
     nombre = models.CharField(max_length=150)
     apellido = models.CharField(max_length=150)
-    cedula = models.CharField(max_length=20, unique=True)
-    telefono = models.CharField(max_length=20)
-    email = models.EmailField(unique=True)
+    # Campos cifrados con AES-256-GCM
+    cedula_cifrada = models.TextField(unique=False, null=True)  # No unique en BD por cifrado
+    telefono_cifrado = models.TextField(null=True)  # No unique en BD por cifrado
+    email_cifrado = models.TextField(unique=False, null=True)  # No unique en BD por cifrado
     es_admin = models.BooleanField(default=False)
     fecha_registro = models.DateTimeField(auto_now_add=True)
+    
+    # Variables temporales para almacenar valores descifrados
+    _cedula_cache = None
+    _telefono_cache = None
+    _email_cache = None
     
     class Meta:
         db_table = 'usuarios'
@@ -106,6 +121,69 @@ class Usuario(models.Model):
     
     def __str__(self):
         return f"{self.nombre} {self.apellido}"
+    
+    # ========== PROPIEDADES PARA CIFRADO/DESCIFRADO ==========
+    @property
+    def cedula(self):
+        """Descifrar cédula al acceder"""
+        if self._cedula_cache is None and self.cedula_cifrada:
+            try:
+                self._cedula_cache = AES256GCMCipher.decrypt(self.cedula_cifrada)
+            except Exception as e:
+                print(f"Error al descifrar cédula: {e}")
+                return None
+        return self._cedula_cache
+    
+    @cedula.setter
+    def cedula(self, value):
+        """Cifrar cédula al asignar"""
+        self._cedula_cache = value
+        if value:
+            self.cedula_cifrada = AES256GCMCipher.encrypt(str(value))
+    
+    @property
+    def telefono(self):
+        """Descifrar teléfono al acceder"""
+        if self._telefono_cache is None and self.telefono_cifrado:
+            try:
+                self._telefono_cache = AES256GCMCipher.decrypt(self.telefono_cifrado)
+            except Exception as e:
+                print(f"Error al descifrar teléfono: {e}")
+                return None
+        return self._telefono_cache
+    
+    @telefono.setter
+    def telefono(self, value):
+        """Cifrar teléfono al asignar"""
+        self._telefono_cache = value
+        if value:
+            self.telefono_cifrado = AES256GCMCipher.encrypt(str(value))
+    
+    @property
+    def email(self):
+        """Descifrar email al acceder"""
+        if self._email_cache is None and self.email_cifrado:
+            try:
+                self._email_cache = AES256GCMCipher.decrypt(self.email_cifrado)
+            except Exception as e:
+                print(f"Error al descifrar email: {e}")
+                return None
+        return self._email_cache
+    
+    @email.setter
+    def email(self, value):
+        """Cifrar email al asignar"""
+        self._email_cache = value
+        if value:
+            self.email_cifrado = AES256GCMCipher.encrypt(str(value))
+    
+    def __init__(self, *args, **kwargs):
+        """Inicializar modelo y descifrar valores si existen"""
+        super().__init__(*args, **kwargs)
+        # Limpiar cache al inicializar
+        self._cedula_cache = None
+        self._telefono_cache = None
+        self._email_cache = None
 
 
 class BilleteraUsuario(BilleteraObservable, models.Model):
